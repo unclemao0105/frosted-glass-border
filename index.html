@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>磨砂玻璃边框生成器</title>
+    <style>
+        :root{
+            --pri:#4a90e2;--pri-h:#357abd;--bg:#f5f7fa;--card:#fff;
+            --txt:#2c3e50;--sub:#7f8c8d;--bdr:#e1e8ed;--shd:0 2px 12px rgba(0,0,0,.08);--r:12px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--txt);line-height:1.6;min-height:100vh;padding:20px;}
+        .wrap{max-width:920px;margin:0 auto;}
+        header{text-align:center;margin-bottom:28px;padding:18px;}
+        h1{font-size:26px;font-weight:600;margin-bottom:6px;}
+        .sub{font-size:14px;color:var(--sub);}
+        main{display:grid;grid-template-columns:1fr;gap:20px;}
+        @media(min-width:768px){main{grid-template-columns:1fr 280px;}}
+
+        .pcard{background:var(--card);border-radius:var(--r);box-shadow:var(--shd);overflow:hidden;}
+
+        /* 上传 */
+        .uz{
+            min-height:400px;display:flex;align-items:center;justify-content:center;
+            border:2px dashed var(--bdr);border-radius:var(--r);margin:16px;
+            cursor:pointer;transition:.25s;background:#fafbfc;
+        }
+        .uz:hover{border-color:var(--pri);background:rgba(74,144,226,.04);}
+        .uz.drag{border-color:var(--pri);transform:scale(1.005);}
+        .uph{text-align:center;color:var(--sub);pointer-events:none;}
+        .uic{font-size:44px;opacity:.55;margin-bottom:10px;}
+        .ut{font-size:15px;margin-bottom:6px;}
+        .uh{font-size:13px;opacity:.65;}
+
+        /* 预览 */
+        .pv{display:none;padding:24px 20px;align-items:center;justify-content:center;background:#ddd;min-height:400px;position:relative;}
+        .pv.on{display:flex;}
+
+        /* 磨砂边框结构：padding撑出边框 → 模糊图填满 → 清晰图居中 */
+        .ff{
+            position:relative;display:inline-block;line-height:0;
+            border-radius:4px;box-shadow:0 4px 24px rgba(0,0,0,.16);overflow:hidden;background:#fff;
+        }
+        .bl{position:absolute;inset:0;z-index:1;overflow:hidden;border-radius:4px;}
+        .bl img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.06);}
+        .mi{position:relative;z-index:2;display:block;border-radius:4px;max-width:100%;max-height:540px;}
+
+        /* Loading */
+        .ld{display:none;position:absolute;inset:0;background:rgba(255,255,255,.93);align-items:center;justify-content:center;z-index:60;flex-direction:column;gap:12px;border-radius:var(--r);}
+        .ld.on{display:flex;}
+        .sp{width:32px;height:32px;border:3px solid var(--bdr);border-top-color:var(--pri);border-radius:50%;animation:sp .75s linear infinite;}
+        @keyframes sp{to{transform:rotate(360deg)}}
+        .ld span{color:var(--sub);font-size:14px;}
+
+        /* 面板 */
+        .pn{background:var(--card);border-radius:var(--r);box-shadow:var(--shd);padding:22px;height:fit-content;}
+        .pn h3{font-size:15px;font-weight:600;margin-bottom:18px;color:var(--txt);}
+        .cg{margin-bottom:20px;}
+        .cl{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px;color:var(--txt);}
+        .cv{font-weight:600;color:var(--pri);background:rgba(74,144,226,.1);padding:2px 8px;border-radius:4px;font-size:12px;}
+        input[type=range]{width:100%;height:6px;-webkit-appearance:none;appearance:none;background:linear-gradient(to right,var(--pri),var(--bdr));border-radius:3px;outline:none;cursor:pointer;}
+        input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;background:var(--pri);border-radius:50%;cursor:pointer;box-shadow:0 2px 6px rgba(74,144,226,.4);transition:transform .15s;}
+        input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15);}
+        input[type=range]::-moz-range-thumb{width:18px;height:18px;background:var(--pri);border-radius:50%;border:none;box-shadow:0 2px 6px rgba(74,144,226,.4);}
+
+        .btns{display:flex;gap:10px;margin-top:24px;}
+        button{flex:1;padding:12px 16px;border:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;transition:.25s;display:flex;align-items:center;justify-content:center;gap:5px;}
+        .bo{background:var(--pri);color:#fff;}
+        .bo:hover:not(:disabled){background:var(--pri-h);transform:translateY(-1px);box-shadow:0 4px 12px rgba(74,144,226,.3);}
+        .bo:disabled{background:#ccc;cursor:not-allowed;}
+        .bn{background:#f1f3f5;color:var(--txt);}
+        .bn:hover{background:#e9ecef;transform:translateY(-1px);}
+
+        #fi{display:none;}
+        .ts{position:fixed;top:20px;right:20px;padding:12px 20px;background:var(--txt);color:#fff;border-radius:8px;font-size:14px;z-index:9999;animation:sI .3s,sO .3s 2.5s forwards;box-shadow:0 4px 12px rgba(0,0,0,.15);}
+        .ts.e{background:#e74c3c;}.ts.o{background:#27ae60;}
+        @keyframes sI{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+        @keyframes sO{to{opacity:0}}
+
+        footer{text-align:center;margin-top:28px;padding:18px;color:var(--sub);font-size:13px;}
+        @media(max-width:767px){body{padding:12px;}h1{font-size:21px;}.uz{min-height:300px;}.btns{flex-direction:column;}.pn{padding:18px;}}
+    </style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>✨ 磨砂玻璃边框生成器</h1>
+<p class="sub">为照片添加华为风格的透明磨砂玻璃边框</p>
+</header>
+
+<main>
+<section class="pcard">
+<div class="uz" id="uz">
+<div class="uph"><div class="uic">📷</div><div class="ut">点击或拖拽图片到此处</div><div class="uh">支持 JPG / PNG / WebP · 无大小限制</div></div>
+<input type="file" id="fi" accept="image/*">
+</div>
+
+<div class="pv" id="pv">
+<div class="ff" id="ff">
+<div class="bl" id="bl"><img id="bi" alt=""></div>
+<img class="mi" id="mi" alt="预览">
+</div>
+<div class="ld" id="ld"><div class="sp"></div><span id="lt">处理中...</span></div>
+</div>
+</section>
+
+<aside class="pn">
+<h3>⚙️ 参数调整</h3>
+<div class="cg">
+<div class="cl"><span>边框宽度</span><span class="cv" id="vw">20 px</span></div>
+<input type="range" id="cw" min="5" max="120" value="20" step="5">
+</div>
+<div class="cg">
+<div class="cl"><span>模糊强度</span><span class="cv" id="vb">12 px</span></div>
+<input type="range" id="cb" min="3" max="60" value="12" step="1">
+</div>
+<div class="btns">
+<button class="bn" id="rst">🔄 重置</button>
+<button class="bo" id="dl" disabled>💾 下载图片</button>
+</div>
+</aside>
+</main>
+
+<footer><p>💡 调整参数实时预览 · 原图分辨率高清导出</p></footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+const D={w:20,b:12};
+const $=id=>document.getElementById(id);
+const E={
+    uz:$('uz'),fi:$('fi'),pv:$('pv'),ff:$('ff'),
+    bl:$('bl'),bi:$('bi'),mi:$('mi'),
+    ld:$('ld'),lt:$('lt'),
+    cw:$('cw'),cb:$('cb'),vw:$('vw'),vb:$('vb'),
+    rst:$('rst'),dl:$('dl')
+};
+
+let imgUrl=null, imgEl=null;
+
+function toast(m,t){
+    const d=document.createElement('div');d.className='ts'+(t?' '+t:'');d.textContent=m;
+    document.body.appendChild(d);setTimeout(()=>d.remove(),3000);
+}
+function loading(s){E.ld.classList.toggle('on',s);E.lt.textContent=s||'处理中...';}
+
+function preview(){
+    if(!imgUrl)return;
+    const bw=+E.cw.value, br=+E.cb.value;
+    E.ff.style.padding=bw+'px';
+    E.bi.style.filter='blur('+br+'px)';
+    E.vw.textContent=bw+' px';E.vb.textContent=br+'px';
+}
+
+async function loadImg(file){
+    try{
+        loading(true);
+        if(!file.type.startsWith('image/'))throw new Error('请选择图片文件');
+        const dataUrl=await new Promise((res,rej)=>{
+            const r=new FileReader();
+            r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsDataURL(file);
+        });
+        imgEl=new Image();
+        await new Promise((res,rej)=>{imgEl.onload=res;imgEl.onerror=rej;imgEl.src=dataUrl;});
+
+        if(imgUrl)URL.revokeObjectURL(imgUrl);
+        imgUrl=URL.createObjectURL(file);
+        E.mi.src=imgUrl;E.bi.src=imgUrl;
+
+        E.uz.style.display='none';
+        E.pv.classList.add('on');
+        preview();loading(false);E.dl.disabled=false;
+        toast('✅ 图片已加载！','o');
+    }catch(e){
+        toast(e.message||'加载失败','e');loading(false);
+    }
+}
+
+// ===== 核心：Canvas高清导出（边框比例与预览一致） =====
+function exportImage(){
+    return new Promise((resolve,reject)=>{
+        if(!imgEl)return reject(new Error('没有图片'));
+
+        const bw=+E.cw.value, br=+E.cb.value;
+
+        // 计算预览显示尺寸与原图的缩放比例
+        const miRect=E.mi.getBoundingClientRect();
+        const displayW=Math.round(miRect.width);
+        const scale=displayW>10?displayW/imgEl.width:1;
+
+        // 导出用原始分辨率（高清），但边框和模糊按比例放大
+        const w=imgEl.width, h=imgEl.height;
+        const exportBw=Math.max(5,Math.round(bw/scale));  // 边框按比例放大
+        const exportBr=Math.max(3,Math.round(br/scale));   // 模糊按比例放大（上限80px防过度）
+        const tw=w+exportBw*2, th=h+exportBw*2;
+
+        // 检测浏览器是否支持 Canvas filter
+        const testCtx=document.createElement('canvas').getContext('2d');
+        if(typeof testCtx.filter==='undefined'){
+            reject(new Error('您的浏览器不支持高清导出，请使用Chrome/Firefox/Edge'));
+            return;
+        }
+
+        const cvs=document.createElement('canvas');
+        cvs.width=tw; cvs.height=th;
+        const ctx=cvs.getContext('2d');
+
+        // 第1步：白色背景
+        ctx.fillStyle='#ffffff';
+        ctx.fillRect(0,0,tw,th);
+
+        // 第2步：绘制模糊的全图作为磨砂边框
+        ctx.save();
+        ctx.filter='blur('+exportBr+'px)';
+        const pad=exportBr+Math.ceil(exportBw*0.6);
+        ctx.drawImage(imgEl,
+            0,0,w,h,
+            -pad,-pad,tw+pad*2,th+pad*2
+        );
+        ctx.restore();
+
+        // 第3步：在中心绘制清晰的原图
+        ctx.imageSmoothingEnabled=true;
+        ctx.imageSmoothingQuality='high';
+        ctx.drawImage(imgEl,exportBw,exportBw,w,h);
+
+        resolve(cvs);
+    });
+}
+
+async function download(){
+    if(!imgEl)return;
+    loading(true);E.lt.textContent='正在生成高清图片...';
+    try{
+        const cvs=await exportImage();
+        const a=document.createElement('a');
+        a.download='frosted-border_'+Date.now()+'.png';
+        a.href=cvs.toDataURL('image/png',1.0);
+        a.click();
+        toast('✅ 图片已保存！','o');
+    }catch(e){
+        console.error('[export]',e);
+        toast('❌ 导出失败：'+e.message,'e');
+    }finally{loading(false);}
+}
+
+function reset(){E.cw.value=D.w;E.cb.value=D.b;preview();toast('已恢复默认');}
+
+// 事件
+E.fi.addEventListener('change',e=>{if(e.target.files[0])loadImg(e.target.files[0]);});
+E.uz.addEventListener('click',()=>E.fi.click());
+E.uz.addEventListener('dragover',e=>{e.preventDefault();E.uz.classList.add('drag');});
+E.uz.addEventListener('dragleave',e=>{e.preventDefault();E.uz.classList.remove('drag');});
+E.uz.addEventListener('drop',e=>{e.preventDefault();E.uz.classList.remove('drag');if(e.dataTransfer.files[0])loadImg(e.dataTransfer.files[0]);});
+E.cw.addEventListener('input',preview);
+E.cb.addEventListener('input',preview);
+E.rst.addEventListener('click',reset);
+E.dl.addEventListener('click',download);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();if(!E.dl.disabled)download();}});
+
+preview();
+})();
+</script>
+</body>
+</html>
